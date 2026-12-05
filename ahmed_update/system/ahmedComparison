@@ -28,8 +28,10 @@ FoamFile
 
 #include        "${FOAM_CASE}/constant/caseSettings"
 
-functions
-{
+// OpenFOAM 14 (foamPostProcess -dict): the top level of this file IS the list of
+// functions. The caseSettings values included above only give harmless
+// "not a dictionary" warnings.
+
     // ---------------------------------------------------------------- planes
     ahmedPlanes                               // VTK -> ParaView
     {
@@ -122,7 +124,6 @@ functions
             nPoints     30;
         }
     }
-}
 
 
 // ************************************************************************* //

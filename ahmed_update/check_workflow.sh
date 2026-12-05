@@ -54,7 +54,7 @@ fi
 if [ -f log.foamRun ]; then
 echo "== 4. solution (after Allrun)"
     grep -qE '^End' log.foamRun && ok "foamRun finished" || fail "foamRun did not reach 'End'" "tail log.foamRun"
-    grep -qi 'nan\|floating point exception' log.foamRun && fail "NaN / FPE in log.foamRun" "lower relaxation factors / check mesh quality" || ok "no NaN / FPE"
+    grep -v 'Enabling floating point' log.foamRun | grep -qiE '(^|[^a-z])nan([^a-z]|$)|floating point exception' && fail "NaN / FPE in log.foamRun" "lower relaxation factors / check mesh quality" || ok "no NaN / FPE"
     cd_=$(awk '$1=="Cd"{print $2; exit}' convergence_report.txt 2>/dev/null)
     between "${cd_:-0}" 0.25 0.33 && ok "Cd = $cd_ (experiment, 25 deg slant: ~0.285)" || fail "Cd = '${cd_:-none}' outside 0.25-0.33" "wrong Aref/CofR/symmetry, or not converged"
     grep -q 'NOT converged' convergence_report.txt 2>/dev/null && warn "force coefficients not converged by the 1% rule" "more iterations (endTime) or accept with std shown"
