@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """stl_info.py <stl> [region]  ->  prints "L Aref"
+   stl_info.py <stl> --bbox    ->  prints "xmin xmax ymin ymax zmin zmax" of the whole STL
 
 L    = x-extent of the whole STL (reference length, flow along +x)
 Aref = frontal area of <region> (default 'body') = 1/2 * sum(|n_x| * A) over its
@@ -20,8 +21,10 @@ def tris_ascii(text, region):
     return out
 
 def main():
-    path = sys.argv[1]
-    region = sys.argv[2] if len(sys.argv) > 2 else "body"
+    bbox = "--bbox" in sys.argv
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    path = args[0]
+    region = args[1] if len(args) > 1 else "body"
     data = Path(path).read_bytes()
     n = struct.unpack("<I", data[80:84])[0] if len(data) >= 84 else -1
     if len(data) == 84 + 50 * n:                       # binary
@@ -33,6 +36,10 @@ def main():
     else:
         regs = tris_ascii(data.decode("utf-8", "ignore"), region)
     alltr = [tr for r in regs.values() for tr in r]
+    if bbox:                                   # all regions, no names needed
+        pts = [p for tr in alltr for p in tr]
+        print(" ".join(f"{f(c):.6g}" for c in zip(*pts) for f in (min, max)))
+        return
     xs = [p[0] for tr in alltr for p in tr]
     L = max(xs) - min(xs)
     sel = regs.get(region, alltr)

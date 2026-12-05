@@ -10,7 +10,8 @@ for m in ${MESHES:-S M L}; do
     ./Allrun -m "$m" ${cores:+-c $cores} > "results/run_$m.log" 2>&1 || echo "  mesh $m: Allrun returned an error (see results/run_$m.log)"
     d=results/$m; mkdir -p "$d"
     cp -f convergence.png convergence_report.txt log.checkMesh log.snappyHexMesh log.layerSetup \
-          system/snappyHexMeshDict case.inputs constant/caseSettings "$d"/ 2>/dev/null
+          system/snappyHexMeshDict case.inputs constant/caseSettings comparison_report.txt "$d"/ 2>/dev/null
+    cp -rf postProcessing/ahmedComparison "$d"/ 2>/dev/null
     ./check_workflow.sh > "$d/check.txt" 2>&1; tail -1 "$d/check.txt"
     tail -n 12 convergence_report.txt 2>/dev/null
 done

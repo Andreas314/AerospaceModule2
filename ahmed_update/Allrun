@@ -31,3 +31,6 @@ nProcs=$(foamDictionary -entry numberOfSubdomains -value system/decomposeParDict
 cells=$(awk '/^ *cells:/ {print $2; exit}' log.checkMesh)
 python3 plot_convergence.py --case . --mesh "${meshSize}" --cells "$cells" --subdomains "$nProcs" \
     --elapsed "$elapsed" --yplus "$yplus" --U "$U" | tee log.convergence
+
+# ---- comparison with Ahmed (1984): planes of Fig. 7/9 + streamlines (post-processing only)
+./Allpost || echo "Allpost failed (the solution itself is fine): see log.foamPostProcess"

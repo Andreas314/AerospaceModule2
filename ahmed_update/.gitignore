@@ -12,3 +12,5 @@ grid.FOAM
 layer_sweep*.csv
 summary.csv*
 .meshSize
+postProcessing/
+comparison_report.txt

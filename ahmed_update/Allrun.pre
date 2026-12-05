@@ -106,6 +106,24 @@ length=${geom[0]}; Aref=${geom[1]}
 [ -z "$length" ] && { echo "Could not read body length from the STL"; exit 1; }
 viscosity=$nu                       # from case.inputs (physicalProperties reads it from caseSettings)
 
+# Ahmed (1984) frame for the comparison planes / streamline seeds, from the STL bounding box
+# (no part names): x_A = 0 at the base (rear end, x = xmax), z_A = 0 on the ground (domain bottom).
+read -r xmin xmax ymin ymax zmin zmax <<< "$(python3 stl_info.py constant/geometry/ahmedBody.stl --bbox)"
+cmp=$(awk -v xb="$xmax" -v L="$length" -v zmin="$zmin" -v zt="$zmax" -v yh="$ymax" -v sb="$sizeBottom" 'BEGIN{
+    zg = zmin - sb*L; H = zt - zg                       # ground, total height ground -> roof
+    printf "xBase            %.6g;\n", xb
+    printf "zGround          %.6g;\n", zg
+    # Fig. 9 traverse planes: -x_A/l = 0.077, 0.192, 0.479 behind the base
+    printf "planeAPoint      (%.6g 0 0);\n", xb + 0.077*L
+    printf "planeBPoint      (%.6g 0 0);\n", xb + 0.192*L
+    printf "planeCPoint      (%.6g 0 0);\n", xb + 0.479*L
+    # streamline rakes: (1) vertical line just off the symmetry plane, 0.05 l behind the base
+    #   -> recirculation A/B of Fig. 6/7; (2) diagonal line across the side-edge vortex C (Fig. 9a)
+    printf "rakeSymStart     (%.6g %.6g %.6g);\n", xb + 0.05*L, 0.02*yh, zg + 0.02*H
+    printf "rakeSymEnd       (%.6g %.6g %.6g);\n", xb + 0.05*L, 0.02*yh, zt + 0.05*H
+    printf "rakeEdgeStart    (%.6g %.6g %.6g);\n", xb + 0.077*L, 0.5*yh, zg + 0.5*H
+    printf "rakeEdgeEnd      (%.6g %.6g %.6g);\n", xb + 0.077*L, 1.2*yh, zt + 0.1*H }')
+
 # k = 1.5 (U I)^2 ; omega = sqrt(k)/(Cmu^0.25 l) ; eps = Cmu^0.75 k^1.5 / l ; nut = k/omega
 read -r tke omega eps nut <<< "$(awk -v U="$U" -v I="$turbIntensity" -v l="$turbLengthScale" 'BEGIN{
     k=1.5*(U*I)^2; cmu=0.09; w=sqrt(k)/(cmu^0.25*l)
@@ -124,6 +142,9 @@ turbulentNut     $nut;
 magUInf          $U;
 lRef             $length;
 Aref             $Aref;
+
+// Ahmed (1984) comparison (system/ahmedComparison, compare_ahmed.py)
+$cmp
 EOT
 
 echo "U=$U  pInf=$pInf  nu=$nu  I=$turbIntensity  l=$turbLengthScale  ->  k=$tke  omega=$omega  nut=$nut (nut/nu=$(awk -v a="$nut" -v b="$nu" 'BEGIN{printf "%.3g", a/b}'))  Re_L=$(awk -v U="$U" -v L="$length" -v n="$nu" 'BEGIN{printf "%.3g", U*L/n}')"
