@@ -92,7 +92,7 @@ def load_surfaces(case, time):
     root = Path(case) / "postProcessing/ahmedPlanesRaw"
     tdir = latest_dir(root, time)
     out = {}
-    for f in sorted(tdir.rglob("*.raw")):
+    for f in sorted(f for f in tdir.rglob("*") if f.suffix in (".raw", ".xy", ".dat")):
         surf = next((s for s in sorted(SURFS, key=len, reverse=True) if s in f.stem), None)
         if surf is None:
             continue
