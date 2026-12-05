@@ -9,6 +9,10 @@ Half-model simulation of the Ahmed body [1] with `foamRun -solver incompressible
 ./Allpost                        # comparison only, on the latest saved result
 ./layer_sweep.sh -m M 10 12 15   # meshing only: layer coverage for several nLayers
 ./check_workflow.sh              # pass/fail audit of inputs, mesh and solution
+# continue an unconverged run (used for mesh L: 1500 -> 3500 iterations)
+foamDictionary system/controlDict -entry startFrom -set latestTime
+foamDictionary system/controlDict -entry endTime -set 3500
+mpirun -np <cores> foamRun -parallel -solver incompressibleFluid > log.foamRun.restart
 ```
 
 All user inputs are in `case.inputs`: free-stream velocity, pressure and viscosity, inlet turbulence, target y⁺ and the number of prism layers. `Allrun.pre` turns them into `constant/caseSettings`, which is read by `0/`, `constant/` and `system/`.
