@@ -44,7 +44,7 @@ echo "== 3. mesh (after Allrun.pre)"
         solverCells=$(grep -ho 'nCells:[0-9]*' processor*/constant/polyMesh/owner 2>/dev/null | cut -d: -f2 | awk '{s+=$1} END{print s+0}')
         [ "$solverCells" = "${cells}" ] && ok "solver mesh = checked mesh ($solverCells cells)" || fail "solver mesh has $solverCells cells, checkMesh saw ${cells:-?}" "snappyHexMesh wrote 1/ 2/ 3/ time dirs: add -overwrite to 'runp snappyHexMesh' in Allrun.pre"
         for p in inlet outlet bottom top midplane sides; do grep -q "^ *$p\$" processor0/constant/polyMesh/boundary || fail "patch $p missing" "check make_background_box.py patch names vs 0.orig"; done
-        nbw=$(grep -c 'inGroups.*bodyWalls' processor0/constant/polyMesh/boundary)
+        nbw=$(grep -c '^ *bodyWalls *$' processor0/constant/polyMesh/boundary)
         [ "$nbw" -gt 0 ] && ok "$nbw body patch(es) in group bodyWalls (layers, BCs and forces use the group, not part names)" \
                          || fail "no patch in group bodyWalls" "patchInfo/inGroups in refinementSurfaces of snappyHexMeshDict"
         grep -q 'symmetryPlane' processor0/constant/polyMesh/boundary && ok "background patches present, symmetryPlane found"
