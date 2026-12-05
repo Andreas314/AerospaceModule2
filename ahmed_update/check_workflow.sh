@@ -17,7 +17,8 @@ done
 python3 -c "import numpy, matplotlib" 2>/dev/null && ok "python3 numpy + matplotlib" || fail "numpy/matplotlib missing" "pip install numpy matplotlib"
 
 echo "== 2. inputs and geometry"
-if source ./case.inputs 2>/dev/null; then ok "case.inputs readable (U=$U, y+=$yplus, layers body/legs=$nLayersBody/$nLayersLegs, mesh=$meshSize)"; else fail "case.inputs" "missing or syntax error"; fi
+[ "$(source ./case.inputs; echo ${nLayers:-0})" -ge 5 ] 2>/dev/null && ok "nLayers >= 5 (project requirement)" || fail "nLayers missing or < 5" "set nLayers in case.inputs"
+if source ./case.inputs 2>/dev/null; then ok "case.inputs readable (U=$U, y+=$yplus, nLayers=$nLayers, mesh=$meshSize)"; else fail "case.inputs" "missing or syntax error"; fi
 read -r L A <<< "$(python3 stl_info.py constant/geometry/ahmedBody.stl body 2>/dev/null)"
 between "$L" 1.03 1.06 && ok "body length L=$L m (Ahmed: 1.044)" || fail "body length '$L'" "STL missing / wrong units"
 between "$A" 0.054 0.058 && ok "half-model frontal area Aref=$A m2 (Ahmed full body 0.112 / 2)" || warn "Aref='$A'" "expected ~0.056 for the half model"
@@ -42,8 +43,11 @@ echo "== 3. mesh (after Allrun.pre)"
     if ls -d processor0/constant/polyMesh >/dev/null 2>&1; then
         solverCells=$(grep -ho 'nCells:[0-9]*' processor*/constant/polyMesh/owner 2>/dev/null | cut -d: -f2 | awk '{s+=$1} END{print s+0}')
         [ "$solverCells" = "${cells}" ] && ok "solver mesh = checked mesh ($solverCells cells)" || fail "solver mesh has $solverCells cells, checkMesh saw ${cells:-?}" "snappyHexMesh wrote 1/ 2/ 3/ time dirs: add -overwrite to 'runp snappyHexMesh' in Allrun.pre"
-        for p in inlet outlet bottom top midplane sides body legs; do grep -q "^ *$p\$" processor0/constant/polyMesh/boundary || fail "patch $p missing" "check blockMesh/snappy patch names vs 0.orig"; done
-        grep -q 'symmetryPlane' processor0/constant/polyMesh/boundary && ok "all 8 patches present, symmetryPlane found"
+        for p in inlet outlet bottom top midplane sides; do grep -q "^ *$p\$" processor0/constant/polyMesh/boundary || fail "patch $p missing" "check make_background_box.py patch names vs 0.orig"; done
+        nbw=$(grep -c 'inGroups.*bodyWalls' processor0/constant/polyMesh/boundary)
+        [ "$nbw" -gt 0 ] && ok "$nbw body patch(es) in group bodyWalls (layers, BCs and forces use the group, not part names)" \
+                         || fail "no patch in group bodyWalls" "patchInfo/inGroups in refinementSurfaces of snappyHexMeshDict"
+        grep -q 'symmetryPlane' processor0/constant/polyMesh/boundary && ok "background patches present, symmetryPlane found"
     fi
 fi
 

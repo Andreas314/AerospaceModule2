@@ -17,5 +17,5 @@ boundaryField
     inlet   { type fixedValue;  value $internalField; }
     outlet  { type inletOutlet; inletValue $internalField; value $internalField; }
     "(top|sides)" { type freestream; freestreamValue $internalField; }
-    "(bottom|body|legs)" { type omegaWallFunction; value $internalField; }
+    wall    { type omegaWallFunction; value $internalField; }
 }

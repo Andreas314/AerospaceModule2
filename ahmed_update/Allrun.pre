@@ -16,8 +16,7 @@ fi
 # =====================================================================
 #  Fixed meshing targets (not inputs)
 # =====================================================================
-nLayersBody=10          # defaults; override in case.inputs
-nLayersLegs=2
+minLayers=5             # project requirement: at least 5 prism layers on every body part
 coverageTarget=${COVERAGE_TARGET:-80}   # required layer coverage [%] = "Added N out of M cells (P%)"
 lastToCell=0.5          # wanted (last layer thickness)/(surface cell size)
 expansionMax=1.3        # cap on the layer expansion ratio
@@ -53,7 +52,7 @@ options:
   -h | -help             help
 
 Inputs (U, turbulence intensity/length, y+) are read from case.inputs.
-Meshes the Ahmed body: ${nLayersBody} layers on the body, ${nLayersLegs} on the legs, >= ${coverageTarget}% coverage.
+Meshes the body with nLayers (case.inputs, >= ${minLayers}) prism layers on every part, >= ${coverageTarget}% coverage.
 
 USAGE
     exit 1
@@ -82,9 +81,8 @@ done
 # ---- inputs
 [ -f case.inputs ] || { echo "case.inputs not found"; exit 1; }
 source ./case.inputs
-for v in nLayersBody nLayersLegs; do
-    [[ "${!v}" =~ ^[1-9][0-9]*$ ]] || { echo "case.inputs: $v must be a positive integer"; exit 1; }
-done
+[[ "$nLayers" =~ ^[1-9][0-9]*$ ]] || { echo "case.inputs: nLayers must be a positive integer"; exit 1; }
+[ "$nLayers" -ge "$minLayers" ] || { echo "case.inputs: nLayers=$nLayers, the project requires at least $minLayers"; exit 1; }
 setMeshSize "${meshOpt:-$meshSize}" || usage "Mesh size must be S, M or L"
 echo "$meshSize" > .meshSize        # the size really built (-m overrides case.inputs); Allrun reads it
 for v in U turbIntensity turbLengthScale yplus; do
@@ -146,10 +144,14 @@ calc_r () {       # n h1 cell
 }
 
 h1=$(calc_h1 "$U" "$length" "$viscosity" "$yplus")
-cellBody=$(awk -v h="$cellSize" 'BEGIN{printf "%.4e", h/2^3}')    # body surface level (3 4)
-cellLegs=$(awk -v h="$cellSize" 'BEGIN{printf "%.4e", h/2^4}')    # legs surface level (4 5)
-rBody=$(calc_r "$nLayersBody" "$h1" "$cellBody")
-rLegs=$(calc_r "$nLayersLegs" "$h1" "$cellLegs")
+# One layer stack for all parts -> size it on the FINEST surface cell of the mesh, read from
+# the highest level in refinementSurfaces (no part names). On coarser parts the last layer is
+# then even smaller relative to the cell: conservative, the stack never outgrows a surface cell.
+surfLevel=$(sed -n '/refinementSurfaces/,/refinementRegions/p' system/snappyHexMeshDict \
+    | grep -oE 'level +\( *[0-9]+ +[0-9]+ *\)' | grep -oE '[0-9]+' | sort -n | tail -1)
+surfLevel=${surfLevel:-3}
+cellSurf=$(awk -v h="$cellSize" -v l="$surfLevel" 'BEGIN{printf "%.4e", h/2^l}')
+rLayers=$(calc_r "$nLayers" "$h1" "$cellSurf")
 
 layerInfo () {    # name n r cell
     awk -v nm="$1" -v n="$2" -v r="$3" -v h="$h1" -v c="$4" 'BEGIN{
@@ -158,10 +160,10 @@ layerInfo () {    # name n r cell
 }
 echo "-----------------------------------------------------------------"
 echo "mesh $meshSize ($cellsApprox cells)  background cell $cellSize m   nu=$viscosity  L=$length  y+=$yplus"
-layerInfo body "$nLayersBody" "$rBody" "$cellBody"
-layerInfo legs "$nLayersLegs" "$rLegs" "$cellLegs"
-awk -v h="$h1" -v c="$cellLegs" 'BEGIN{ if (h > 0.5*c) print "  WARNING: first layer > 0.5 x leg surface cell: y+ too high for this mesh size" }'
-awk -v r="$rBody" -v m="$expansionMax" 'BEGIN{ if (r >= m) print "  NOTE: expansion capped at " m ": the layer stack stays much thinner than the surface cell (small y+ on a coarse mesh) -> expect a large size jump out of the layers" }'
+layerInfo all "$nLayers" "$rLayers" "$cellSurf"
+echo "  (same stack on every part of the STL; reference = finest surface cell, level $surfLevel)"
+awk -v h="$h1" -v c="$cellSurf" 'BEGIN{ if (h > 0.5*c) print "  WARNING: first layer > 0.5 x finest surface cell: y+ too high for this mesh size" }'
+awk -v r="$rLayers" -v m="$expansionMax" 'BEGIN{ if (r >= m) print "  NOTE: expansion capped at " m ": the layer stack stays much thinner than the surface cell (small y+ on a coarse mesh) -> expect a large size jump out of the layers" }'
 echo "-----------------------------------------------------------------"
 
 #-----------------------------------------------------------------------
@@ -175,15 +177,10 @@ setKeyword numberOfSubdomains "$nCores" system/decomposeParDict
 snappy castellatedMeshControls/maxGlobalCells "$maxGlobalCells"
 snappy castellatedMeshControls/maxLocalCells 10000000
 
-# layer thickness (identical for every attempt)
-snappy addLayersControls/layers/body/nSurfaceLayers      "$nLayersBody"
-snappy addLayersControls/layers/legs/nSurfaceLayers      "$nLayersLegs"
-snappy addLayersControls/layers/body/firstLayerThickness "$h1"
-snappy addLayersControls/layers/legs/firstLayerThickness "$h1"
-snappy addLayersControls/layers/body/expansionRatio      "$rBody"
-snappy addLayersControls/layers/legs/expansionRatio      "$rLegs"
+# layer settings (identical for every attempt): ONE value for all parts (group bodyWalls)
+snappy addLayersControls/layers/bodyWalls/nSurfaceLayers "$nLayers"
 snappy addLayersControls/firstLayerThickness             "$h1"
-snappy addLayersControls/expansionRatio                  "$rBody"
+snappy addLayersControls/expansionRatio                  "$rLayers"
 snappy addLayersControls/minThickness                    "$(awk -v h="$h1" 'BEGIN{printf "%.3e", 0.1*h}')"
 
 layerCoverage () {   # last "Added N out of M cells (P%)" printed by snappyHexMesh
@@ -235,7 +232,15 @@ touch grid.FOAM
 cells=$(awk '/^ *cells:/ {print $2; exit}' log.checkMesh)
 echo "================================================================="
 echo "mesh $meshSize: ${cells:-?} cells, y+ target $yplus, first layer $h1 m"
-grep -A8 "layers   overall thickness\|layers avg thickness" log.snappyHexMesh | tail -12
+# achieved layers per patch (snappy's final "layers overall thickness" table): every part
+# of the body is reported, whatever its name, and checked against the >= minLayers requirement
+echo "achieved prism layers per patch (requested $nLayers, required >= $minLayers):"
+awk -v need="$minLayers" '
+    /layers +overall +thickness/ { inTab=1; delete row; n=0; next }
+    inTab && NF>=5 && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9.]+$/ { n++; row[n]=$0; lay[n]=$3; pat[n]=$1; next }
+    inTab && NF==0 && n>0 { inTab=0 }
+    END { for (i=1;i<=n;i++) printf "  %-12s avg %5.2f layers %s\n", pat[i], lay[i], (lay[i]+0 < need ? "  < required" : "") }
+' log.snappyHexMesh
 if awk -v c="$coverage" -v t="$coverageTarget" 'BEGIN{exit !(c+0 >= t+0)}'
 then
     echo "layer coverage ${coverage}% >= ${coverageTarget}%  OK"

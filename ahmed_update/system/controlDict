@@ -32,7 +32,7 @@ functions
     {
         type            forceCoeffs;
         libs            ("libforces.so");
-        patches         (body legs);
+        patches         (bodyWalls);   // patch group = every part of the STL
         rho             rhoInf;
         rhoInf          1;
         liftDir         (0 0 1);
