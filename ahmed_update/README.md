@@ -59,6 +59,21 @@ Statistics are taken over the last 20 % of 1500 SIMPLE iterations.
 
 Note: the experiment was run at 60 m/s (Re_L = 4.3 × 10⁶). This case uses 40 m/s (Re_L = 2.8 × 10⁶).
 
+## Mesh study
+
+| mesh | cells | iterations | C_D | vs. exp. | C_L |
+|---|---:|---:|---:|---:|---:|
+| S | 78 k | – | – | – | – |
+| M | 369 k | 1500 | 0.297 | +4.1 % | +0.134 |
+| L | 1 746 k | 3500 | 0.300 | +5.4 % | −0.019 |
+
+All meshes use nLayers = 12.
+
+- **Mesh S** is too coarse for y⁺ = 1 layers: coverage was 43 %, with a hard `checkMesh` failure. It is excluded.
+- **Mesh L** did not converge within 1500 iterations. C_D was still drifting by 3 %, so the run was continued to 3500 iterations. Over the last 500 iterations C_D varies by less than 0.2 %.
+- **Drag.** Between M and L, C_D changes by 1.2 % with 4.7 times more cells, so drag is considered mesh-independent at the level of mesh M.
+- **Lift.** C_L changes sign between the two meshes. At 25° the slant flow is close to the critical angle, and the predicted reattachment on the slant depends on the resolution. Lift is therefore not mesh-independent with this model, and only the drag is compared quantitatively with [1].
+
 ## Comparison with the wake measurements of [1]
 
 `Allpost` samples the flow field at the stations measured in [1]:
@@ -90,7 +105,7 @@ Shaded: c_g < 0.1 (separation bubble); hatched: u < 0 (reversed flow); dash-dott
 
 - The plane at −x_A/l = 0.479 lies outside the wake refinement box, which ends at x = 1.3 m. The mesh there is about four times coarser than in the near wake.
 - The measurements in [1] are time-averaged probe data, with no values in the reversed-flow regions. The comparison is therefore qualitative: bubble extent, closure position and vortex location.
-- The mesh study (S/M/L) has to be repeated with nLayers = 12. Mesh S is too coarse for y⁺ = 1 layers.
+- The lift coefficient is not mesh-independent (see Mesh study); steady RANS with k-ω SST is known to be unreliable for the slant flow near the critical angle.
 
 ## Reference
 
