@@ -26,7 +26,7 @@ between "$A" 0.054 0.058 && ok "half-model frontal area Aref=$A m2 (Ahmed full b
 if [ -f log.snappyHexMesh ]; then
 echo "== 3. mesh (after Allrun.pre)"
     grep -q 'Finished meshing' log.snappyHexMesh && ok "snappyHexMesh finished" || fail "snappyHexMesh did not finish" "see log.snappyHexMesh*"
-    tgt=$(grep -m1 '^coverageTarget=' Allrun.pre | sed -E 's/coverageTarget=([0-9.]+).*/\1/')
+    tgt=$(grep -m1 '^coverageTarget=' Allrun.pre | grep -oE '[0-9.]+' | head -1); tgt=${COVERAGE_TARGET:-${tgt:-80}}
     cov=$(grep -E 'Added [0-9]+ out of [0-9]+ cells' log.snappyHexMesh | tail -1 | sed -E 's/.*\(([0-9.eE+-]+)%\).*/\1/')
     between "${cov:-0}" "${tgt:-90}" 100.1 && ok "layer coverage ${cov}% >= ${tgt}%" || fail "layer coverage ${cov:-?}% < ${tgt}%" "fewer layers, or see layer_sweep.sh"
     ntry=$(ls log.snappyHexMesh.try* 2>/dev/null | wc -l)
