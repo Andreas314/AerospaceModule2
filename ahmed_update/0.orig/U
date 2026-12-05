@@ -18,5 +18,5 @@ boundaryField
     outlet  { type inletOutlet;  inletValue uniform (0 0 0); value $internalField; }
     bottom  { type fixedValue;   value $internalField; }      // moving ground
     "(top|sides)" { type freestreamVelocity; freestreamValue $internalField; }
-    "(body|legs)" { type noSlip; }
+    wall    { type noSlip; }                                // every wall patch not named above (= all body parts)
 }

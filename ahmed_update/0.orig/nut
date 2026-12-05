@@ -8,12 +8,12 @@ FoamFile
 #include        "${FOAM_CASE}/constant/caseSettings"
 
 dimensions      [0 2 -1 0 0 0 0];
-internalField   uniform 0;
+internalField   uniform $turbulentNut;      // k/omega of the free stream (case.inputs)
 
 boundaryField
 {
     #includeEtc "caseDicts/setConstraintTypes"
 
-    "(inlet|outlet|top|sides)" { type calculated; value uniform 0; }
-    "(bottom|body|legs)"       { type nutkWallFunction; value uniform 0; }
+    "(inlet|outlet|top|sides)" { type calculated; value $internalField; }
+    wall                       { type nutUSpaldingWallFunction; value uniform 0; }
 }

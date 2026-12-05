@@ -1,0 +1,21 @@
+#!/bin/bash
+# Allpost - export the Ahmed (1984) planes + streamlines from the latest saved result and
+#           draw them in the paper's axes. Does not touch the solution; can be re-run any time.
+#   ./Allpost            (Allrun calls it at the end)
+cd "${0%/*}" || exit 1
+if [ -z "$WM_PROJECT_DIR" ]; then
+    source "${FOAM_BASHRC:-$HOME/OpenFOAM/OpenFOAM-14/etc/bashrc}" || exit 1
+fi
+. "$WM_PROJECT_DIR/bin/tools/RunFunctions"
+
+[ -d processor0 ] || { echo "no processor*/ result: run ./Allrun first"; exit 1; }
+[ -f constant/caseSettings ] || { echo "constant/caseSettings missing: run ./Allrun.pre first"; exit 1; }
+
+rm -rf log.foamPostProcess postProcessing/ahmedPlanes postProcessing/ahmedPlanesRaw \
+       postProcessing/ahmedStreamlinesSym postProcessing/ahmedStreamlinesEdge postProcessing/ahmedComparison
+# planes (VTK for ParaView + raw for python) and streamlines, latest time only
+runParallel foamPostProcess -solver incompressibleFluid -dict system/ahmedComparison -latestTime \
+    || { echo "foamPostProcess failed: see log.foamPostProcess"; exit 1; }
+
+python3 compare_ahmed.py --case . | tee log.compareAhmed
+echo "ParaView: postProcessing/ahmedPlanes/<time>/*.vtk, postProcessing/ahmedStreamlines*/<time>/*.vtk"
