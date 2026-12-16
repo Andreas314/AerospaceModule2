@@ -6,7 +6,8 @@ the mesh from the supplied STL, runs a steady incompressible RANS simulation
 in parallel, and produces force-coefficient and convergence reports.
 
 `ahmedBody` is an earlier, more manual version of the case retained as a
-reference.  Use `ahmed_update` for new simulations.
+reference.  Use `ahmed_update` for new simulations.  [`helicopter`](#helicopter-case)
+applies the same workflow to a full helicopter.
 
 ## Quick start
 
@@ -80,6 +81,54 @@ This removes generated fields, processor directories, mesh data, post-
 processing results, logs, plots, and reports.  It intentionally preserves
 `summary.csv`.
 
+## Helicopter case
+
+[`helicopter`](helicopter) is the same idea applied to a full helicopter
+(fuselage, rotor, rotor cone, tail, skids) in free flight at constant forward
+speed. The rotor is frozen (no rotation), the flow is steady RANS with
+k-omega SST and wall functions.
+
+The two rotor blades are not mirror symmetric about `y = 0`, so the domain is
+the full model: inlet, outlet and a free-stream `farField` patch on the four
+sides, no ground.
+
+	cd helicopter
+	./Allrun -m S -c 10        # mesh + potentialFoam + foamRun + convergence report
+	./Allrun.pre -m M          # mesh only
+	./Allrun.pre --layers-only # redo only the layers on the last snapped mesh
+
+| File | What to change there |
+| --- | --- |
+| `case.inputs` | velocity, inlet turbulence, target y+, layers per part, default mesh size |
+| `scripts/mesh.py` (`PARTS`) | STL files, surface refinement levels, which input sets each part's layers |
+| `scripts/mesh.py` (top) | mesh sizes, domain size, refinement boxes, coverage target, layer attempts |
+| `system/snappyHexMeshDict` | everything else snappy does (snap, quality, default layer controls) |
+
+`scripts/mesh.py` writes `system/meshSettings` (domain, part lists, layer
+thickness/expansion per part) which `blockMeshDict`, `snappyHexMeshDict` and
+`surfaceFeaturesDict` include, and `constant/caseSettings` (inlet values and
+force-coefficient references) used by the fields and `controlDict`.
+
+Meshing runs castellation and snapping once, saves the snapped mesh, then grows
+layers with each entry of `ATTEMPTS` in turn until the coverage target (90 % of
+the ideal number of layer cells) is reached; the best attempt is kept. The
+coverage per part is printed for every attempt.
+
+| Mesh | Background cell | Cells | Layer coverage |
+| --- | --- | --- | --- |
+| `S` | 2.0 m | 1.9 M | 92.8 % |
+| `M` | 1.5 m | 3.6 M | 95.2 % |
+| `L` | 1.15 m | ~7 M (not run yet) | |
+
+Force coefficients use the fuselage length and frontal area as references
+(`lRef`, `Aref`), all wall patches together; `postProcessing/forces` has the
+per-part forces. Outputs (`convergence.png`, `convergence_report.txt`,
+`summary.csv`, `grid.foam`, logs) are the same as for the Ahmed case.
+
+S mesh at U = 40 m/s, y+ = 50 (2000 iterations, about 1.5 h on 10 cores): forces
+settle after ~400 iterations, Cd = 0.193, Cm = -0.130, Cl = -0.003, mean
+y+ 52-92 depending on the part.
+
 ## Repository layout
 
 	ahmed_update/  Primary automated Ahmed-body CFD workflow
@@ -90,3 +139,8 @@ processing results, logs, plots, and reports.  It intentionally preserves
 		constant/    Physical properties, turbulence model, and Ahmed-body STL
 
 	ahmedBody/     Earlier/reference case with a more manual setup
+
+	helicopter/    Full helicopter, free flight, same workflow
+		Allrun.pre   Calls scripts/mesh.py
+		Allrun       Mesh if needed, solve, convergence report
+		scripts/     mesh.py (meshing), stl.py (STL reading), plot_convergence.py
