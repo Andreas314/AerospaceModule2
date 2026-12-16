@@ -1,14 +1,11 @@
-# ---------------------------------------------------------------
-# case.inputs : the ONLY file you edit (initial conditions + y+)
-# mesh size, core count: ./Allrun.pre -m S|M|L -c <nCores>
-# ---------------------------------------------------------------
-U=40                  # inlet / initial velocity along +x [m/s]
-turbIntensity=0.01    # inlet turbulence intensity I [-]   k = 1.5 (U I)^2
-turbLengthScale=0.01  # inlet turbulence length scale l [m]  omega = sqrt(k)/(Cmu^0.25 l)
-yplus=1000               # target y+ at the first cell CENTRE
-nLayersFuselage=5    # prism layers on the fuselage
-nLayersRotor=2        # prism layers on the rotor
-nLayersRotorCone=2    # prism layers on the rotor cone
-nLayersTail=2         # prism layers on the tail
-nLayersLegs=2         # prism layers on the legs
-meshSize=S            # default size if -m is not given: S | M | L
+# Flow and near-wall inputs. Mesh size and cores: ./Allrun.pre -m S|M|L -c <nCores>
+U=40                  # free stream velocity along +x [m/s]
+turbIntensity=0.01    # free stream turbulence intensity [-]
+turbLengthScale=0.1   # free stream turbulence length scale [m]
+yplus=50              # target y+ at the first cell centre (wall functions)
+nLayersFuselage=8
+nLayersRotor=3
+nLayersRotorCone=3
+nLayersTail=3
+nLayersLegs=3
+meshSize=S            # default when -m is not given: S | M | L

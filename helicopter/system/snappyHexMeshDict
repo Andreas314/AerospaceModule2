@@ -14,197 +14,48 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-#includeEtc     "caseDicts/mesh/generation/snappyHexMeshDict.cfg"
-castellatedMesh on;
+#includeEtc "caseDicts/mesh/generation/snappyHexMeshDict.cfg"
+#include "meshSettings"
 
-snap            on;
-
-addLayers       on;
+castellatedMesh $doCastellate;
+snap            $doSnap;
+addLayers       $doLayers;
 
 geometry
 {
-    fuselage
-    {
-        type            triSurface;
-        file            "fuselage.stl";
-        name            fuselage;
-        regions
-        {
-            Mesh_6
-            {
-                name            fuselage;
-            }
-        }
-    }
-    legs
-    {
-        type            triSurface;
-        file            "legs.stl";
-        name            legs;
-        regions
-        {
-            Mesh_5
-            {
-                name            legs;
-            }
-        }
-    }
-    rotor
-    {
-        type            triSurface;
-        file            "rotor.stl";
-        name            rotor;
-        regions
-        {
-            Mesh_4
-            {
-                name            rotor;
-            }
-        }
-    }
-    rotor_cone
-    {
-        type            triSurface;
-        file            "rotorCone.stl";
-        name            rotor_cone;
-        regions
-        {
-            Mesh_3
-            {
-                name            rotor_cone;
-            }
-        }
-    }
-    tail
-    {
-        type            triSurface;
-        file            "tail.stl";
-        name            tail;
-        regions
-        {
-            Mesh_2
-            {
-                name            tail;
-            }
-        }
-    }
-    refinementBox
-    {
-        type            box;
-        min             ( -0.2 0 -0.195 );
-        max             ( 1.3 0.3 0.2 );
-    }
+    $partGeometry;
 }
 
 castellatedMeshControls
 {
-    maxLocalCells   10000000;
-    maxGlobalCells  80000000;
-    minRefinementCells 10;
-    maxLoadUnbalance 0.1;
+    maxLocalCells       10000000;
+    maxGlobalCells      $maxGlobalCells;
+    minRefinementCells  10;
+    maxLoadUnbalance    0.1;
     nCellsBetweenLevels 3;
+
+    features            $partFeatures;
     refinementSurfaces
     {
-        fuselage
-        {
-            level           ( 0 0 );
-            regions
-            {
-                fuselage
-                {
-                    level           ( 3 4 );
-                    patchInfo
-                    {
-                        type            wall;
-                        inGroups        ( walls );
-                    }
-                }
-            }
-        }
-        legs
-        {
-            level           ( 0 0 );
-            regions
-            {
-                legs
-                {
-                    level           ( 4 5 );
-                    patchInfo
-                    {
-                        type            wall;
-                        inGroups        ( walls );
-                    }
-                }
-            }
-        }
-        rotor
-        {
-            level           ( 0 0 );
-            regions
-            {
-                rotor
-                {
-                    level           ( 4 5 );
-                    patchInfo
-                    {
-                        type            wall;
-                        inGroups        ( walls );
-                    }
-                }
-            }
-        }
-        rotor_cone
-        {
-            level           ( 0 0 );
-            regions
-            {
-                rotor_cone
-                {
-                    level           ( 4 5 );
-                    patchInfo
-                    {
-                        type            wall;
-                        inGroups        ( walls );
-                    }
-                }
-            }
-        }
-        tail
-        {
-            level           ( 0 0 );
-            regions
-            {
-                tail
-                {
-                    level           ( 4 5 );
-                    patchInfo
-                    {
-                        type            wall;
-                        inGroups        ( walls );
-                    }
-                }
-            }
-        }
+        $partSurfaces;
     }
+    resolveFeatureAngle 30;
     refinementRegions
     {
-        refinementBox
-        {
-            mode            inside;
-            level           3;
-        }
+        $partRegions;
     }
-    insidePoint     ( -30.6024 0.0332132 0.109234 );
-    nCellsBetweenLevels 5;
+
+    insidePoint         $insidePoint;
+    allowFreeStandingZoneFaces true;
 }
 
 snapControls
 {
-    nSmoothPatch    2;
-    tolerance       2;
-    nSolveIter      30;
-    nRelaxIter      5;
-    nFeatureSnapIter 10;
+    nSmoothPatch        3;
+    tolerance           2;
+    nSolveIter          50;
+    nRelaxIter          5;
+    nFeatureSnapIter    10;
     implicitFeatureSnap false;
     explicitFeatureSnap true;
     multiRegionFeatureSnap false;
@@ -214,65 +65,48 @@ addLayersControls
 {
     layers
     {
-        fuselage
-        {
-            nSurfaceLayers  5;
-            firstLayerThickness 0.0157841;
-            expansionRatio  1.1862;
-        }
-        legs
-        {
-            nSurfaceLayers  2;
-            firstLayerThickness 0.0157841;
-            expansionRatio  1;
-        }
-        rotor
-        {
-            nSurfaceLayers  2;
-            firstLayerThickness 0.0157841;
-            expansionRatio  1;
-        }
-        rotor_cone
-        {
-            nSurfaceLayers  2;
-            firstLayerThickness 0.0157841;
-            expansionRatio  1;
-        }
-        tail
-        {
-            nSurfaceLayers  2;
-            firstLayerThickness 0.0157841;
-            expansionRatio  1;
-        }
+        $partLayers;
     }
-    relativeSizes   off;
-    nRelaxedIter    0;
-    expansionRatio  1.1862;
-    minThickness    0.001578;
-    maxThicknessToMedialRatio 1;
-    firstLayerThickness 0.0157841;
-    featureAngle    180;
-    nSmoothThickness 30;
+
+    relativeSizes       off;
+    firstLayerThickness $layerFirstThickness;
+    expansionRatio      1;
+    minThickness        $layerMinThickness;
+    nGrow               0;
+
+    featureAngle        130;
+    slipFeatureAngle    30;
+    maxFaceThicknessRatio 0.5;
+    maxThicknessToMedialRatio 0.6;
+    minMedialAxisAngle  60;
+    nSmoothThickness    10;
+    nRelaxedIter        0;
+    nLayerIter          50;
+    nBufferCellsNoExtrude 0;
+}
+
+// overrides of the current layer attempt (ATTEMPTS in scripts/mesh.py)
+addLayersControls
+{
+    $layerAttempt;
 }
 
 meshQualityControls
 {
-    minDeterminant  1e-06;
-    minFaceWeight   0.0001;
-    minVolRatio     0.0001;
+    #include "meshQualityDict"
+
     relaxed
     {
         maxNonOrtho     75;
         minDeterminant  1e-10;
         minTwist        -1;
-        minVol          1e-20;
-        minTetQuality   -1e+30;
+        minFaceWeight   1e-4;
+        minVolRatio     1e-4;
+        minTetQuality   -1e30;
     }
 }
 
-writeFlags      ( scalarLevels layerFields );
-
-mergeTolerance  1e-06;
-
+writeFlags      (scalarLevels layerFields);
+mergeTolerance  1e-6;
 
 // ************************************************************************* //
