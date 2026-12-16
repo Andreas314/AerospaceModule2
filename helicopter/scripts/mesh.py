@@ -233,6 +233,7 @@ def coverage_by_part(log, layers):
 
 
 def main():
+    sys.stdout.reconfigure(line_buffering=True)
     inputs = read_inputs(CASE / "case.inputs")
     ap = argparse.ArgumentParser(description="Mesh the helicopter case.")
     ap.add_argument("-m", "--mesh", default=inputs.get("meshSize", "S"), type=str.upper,
@@ -242,8 +243,10 @@ def main():
     ap.add_argument("--layers-only", action="store_true",
                     help="redo only the layers, starting from the snapped mesh of the last run")
     args = ap.parse_args()
-    if args.layers_only and not list(CASE.glob("processor*/constant/polyMesh.snapped")):
-        sys.exit("no snapped mesh to start from, run without --layers-only first")
+    if args.layers_only:
+        if not list(CASE.glob("processor*/constant/polyMesh.snapped")):
+            sys.exit("no snapped mesh to start from, run without --layers-only first")
+        args.mesh = re.search(r"^meshSize\s+(\w+);", (CASE / "system" / "meshSettings").read_text(), re.M).group(1)
 
     U = float(inputs["U"])
     yplus = float(inputs["yplus"])
