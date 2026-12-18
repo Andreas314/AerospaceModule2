@@ -132,7 +132,7 @@ coverage per part is printed for every attempt.
 | --- | --- | --- | --- |
 | `S` | 2.0 m | 1.95 M | 92.2 % |
 | `M` | 1.5 m | 3.84 M | 95.0 % |
-| `L` | 1.15 m | ~7.5 M (not run yet) | |
+| `L` | 1.15 m | 7.52 M | 95.8 % |
 
 Force coefficients use the fuselage length and frontal area as references
 (`lRef`, `Aref`), all wall patches together; `postProcessing/forces` has the
@@ -147,11 +147,22 @@ spins. Results at U = 40 m/s, y+ = 50:
 | --- | --- | --- | --- | --- | --- | --- |
 | `S` | frozen | 2000 | 0.193 | -0.003 | -0.130 | |
 | `S` | 334.22 rpm | 1913 | 0.330 | -0.786 | -0.292 | 1.46 MW |
+| `M` | 334.22 rpm | 2000 | 0.349 | 1.058 | -0.014 | 1.20 MW |
+
+Both spinning-rotor runs converge (residuals 1e-5 or lower, flat forces), but
+to different states: drag and rotor power agree within ~6 % and ~20 %, lift,
+pitching moment and rotor thrust (-4.4 kN on S, +8.3 kN on M) do not. A
+steady MRF of a two-bladed rotor in forward flight freezes an inherently
+periodic flow at one blade position, so that answer is not unique; with
+0 deg pitch the thrust is a small difference of large forces. Use the drag;
+lift and rotor thrust need a transient sliding-mesh run (and pitched blades
+if the rotor is meant to lift). The `L` mesh builds in ~45 min with ~7 GB of
+memory; its solve was not run (more than a day on a laptop).
 
 `tail.stl` had a 3 mm hole at the stabiliser tip (now closed); `mesh.py` warns
 if any STL is not closed. Inverted cells are rejected during layering
-(`minVol` in the relaxed quality controls); `checkMesh` only flags a handful of
-skewed faces.
+(`minVol` in the relaxed quality controls); `checkMesh` only flags 4-12
+skewed faces depending on the mesh size.
 
 ## Repository layout
 
