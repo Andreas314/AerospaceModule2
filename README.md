@@ -85,8 +85,22 @@ processing results, logs, plots, and reports.  It intentionally preserves
 
 [`helicopter`](helicopter) is the same idea applied to a full helicopter
 (fuselage, rotor, rotor cone, tail, skids) in free flight at constant forward
-speed. The rotor is frozen (no rotation), the flow is steady RANS with
-k-omega SST and wall functions.
+speed, steady RANS with k-omega SST and wall functions.
+
+The rotor spins through a moving reference frame (MRF): `scripts/mesh.py`
+builds a cylindrical `rotorZone` around the rotor (radius 1.05 R, between the
+fuselage top and above the blades) with `createZones`, and
+`constant/MRFProperties` turns it at `rotorRPM` from `case.inputs`,
+counter-clockwise seen from above, ramped up over the first 500 iterations.
+`rotorRPM=0` gives a frozen rotor. Only the `rotor` patch uses `MRFnoSlip`
+(that condition moves the whole patch); the rotor cone is treated as a fixed
+fairing.
+
+The blades in `rotor.stl` have 0 deg pitch, so the rotor gives almost no
+thrust: its effect is swirl, blade drag and the power to drive it. At the
+334.22 rpm of the original setup the tip speed is 305 m/s (advancing tip Mach
+1.0 at 40 m/s), well past what an incompressible solver represents, so treat
+the tip region as qualitative.
 
 The two rotor blades are not mirror symmetric about `y = 0`, so the domain is
 the full model: inlet, outlet and a free-stream `farField` patch on the four
@@ -99,7 +113,7 @@ sides, no ground.
 
 | File | What to change there |
 | --- | --- |
-| `case.inputs` | velocity, inlet turbulence, target y+, layers per part, default mesh size |
+| `case.inputs` | velocity, inlet turbulence, target y+, rotor rpm, layers per part, default mesh size |
 | `scripts/mesh.py` (`PARTS`) | STL files, surface refinement levels, which input sets each part's layers |
 | `scripts/mesh.py` (top) | mesh sizes, domain size, refinement boxes, coverage target, layer attempts |
 | `system/snappyHexMeshDict` | everything else snappy does (snap, quality, default layer controls) |
@@ -116,18 +130,28 @@ coverage per part is printed for every attempt.
 
 | Mesh | Background cell | Cells | Layer coverage |
 | --- | --- | --- | --- |
-| `S` | 2.0 m | 1.9 M | 92.8 % |
-| `M` | 1.5 m | 3.6 M | 95.2 % |
-| `L` | 1.15 m | ~7 M (not run yet) | |
+| `S` | 2.0 m | 1.95 M | 92.2 % |
+| `M` | 1.5 m | 3.84 M | 95.0 % |
+| `L` | 1.15 m | ~7.5 M (not run yet) | |
 
 Force coefficients use the fuselage length and frontal area as references
 (`lRef`, `Aref`), all wall patches together; `postProcessing/forces` has the
 per-part forces. Outputs (`convergence.png`, `convergence_report.txt`,
 `summary.csv`, `grid.foam`, logs) are the same as for the Ahmed case.
 
-S mesh at U = 40 m/s, y+ = 50 (2000 iterations, about 1.5 h on 10 cores): forces
-settle after ~400 iterations, Cd = 0.193, Cm = -0.130, Cl = -0.003, mean
-y+ 52-92 depending on the part.
+The report also gives rotor thrust, torque and power (from
+`postProcessing/rotorForces`, moments about the rotor hub) when the rotor
+spins. Results at U = 40 m/s, y+ = 50:
+
+| Mesh | Rotor | Iterations | Cd | Cl | Cm | Rotor power |
+| --- | --- | --- | --- | --- | --- | --- |
+| `S` | frozen | 2000 | 0.193 | -0.003 | -0.130 | |
+| `S` | 334.22 rpm | 1913 | 0.330 | -0.786 | -0.292 | 1.46 MW |
+
+`tail.stl` had a 3 mm hole at the stabiliser tip (now closed); `mesh.py` warns
+if any STL is not closed. Inverted cells are rejected during layering
+(`minVol` in the relaxed quality controls); `checkMesh` only flags a handful of
+skewed faces.
 
 ## Repository layout
 
