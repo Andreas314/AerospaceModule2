@@ -81,6 +81,22 @@ def analyse(t, y, floor=0.0):
                 settle=settle, converged=conv, window=w, scale=scale)
 
 
+def rotor_loads(case):
+    """Mean rotor thrust, torque and power over the analysis window, None without a spinning rotor."""
+    files = sorted(glob.glob(f"{case}/postProcessing/rotorForces/*/forces.dat"))
+    settings = Path(case, "constant", "caseSettings")
+    m = re.search(r"^rotorRPM\s+(\S+);", settings.read_text(), re.M) if settings.exists() else None
+    if not files or not m or float(m.group(1)) == 0:
+        return None
+    rows = [[float(x) for x in line.replace("(", " ").replace(")", " ").split()]
+            for f in files for line in Path(f).read_text().splitlines() if line.strip() and not line.startswith("#")]
+    d = np.array(rows)[-max(2, int(len(rows) * WIN)):]
+    thrust = (d[:, 3] + d[:, 6]).mean()
+    torque = (d[:, 9] + d[:, 12]).mean()
+    omega = float(m.group(1)) * 2 * np.pi / 60
+    return dict(rpm=float(m.group(1)), thrust=thrust, torque=torque, power=-torque * omega)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--case", default=".")
@@ -128,6 +144,10 @@ def main():
         L += ["", "final initial residuals: " + "  ".join(f"{k}={list(v.values())[-1]:.2e}" for k, v in sorted(res.items()))]
     for p, (mn, mx, av) in yp.items():
         L.append(f"y+ on {p}: min {mn:.2f}  avg {av:.2f}  max {mx:.2f}   (target {a.yplus})")
+    rotor = rotor_loads(case)
+    if rotor:
+        L.append(f"rotor at {rotor['rpm']:g} rpm: thrust {rotor['thrust']:.1f} N  torque {rotor['torque']:.1f} N m  "
+                 f"power {rotor['power'] / 1e3:.2f} kW")
     (case / "convergence_report.txt").write_text("\n".join(L) + "\n")
     print("\n".join(L))
 
@@ -137,13 +157,16 @@ def main():
         row.update({f"{c}_mean": s["mean"], f"{c}_std": s["std"], f"{c}_converged": s["converged"]})
     for p, (mn, mx, av) in yp.items():
         row[f"yplus_avg_{p}"] = av
+    if rotor:
+        row.update(rotor_rpm=rotor["rpm"], rotor_thrust_N=rotor["thrust"], rotor_power_W=rotor["power"])
     out = case / "summary.csv"
-    new = not out.exists()
-    with out.open("a", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=list(row))
-        if new:
-            w.writeheader()
-        w.writerow(row)
+    rows = list(csv.DictReader(out.open())) if out.exists() else []
+    rows.append(row)
+    fields = list(dict.fromkeys(k for r in rows for k in r))   # runs may add columns (e.g. rotor)
+    with out.open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
 
 
 if __name__ == "__main__":
