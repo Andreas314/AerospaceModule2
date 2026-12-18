@@ -32,3 +32,13 @@ def frontal_area(tris):
     a, b, c = tris[:, 0], tris[:, 1], tris[:, 2]
     nx = np.cross(b - a, c - a)[:, 0]
     return 0.25 * np.abs(nx).sum()
+
+
+def open_edges(tris):
+    """Number of edges used by only one triangle (0 for a closed surface)."""
+    v = np.round(tris, 6).reshape(-1, 3)
+    _, ids = np.unique(v, axis=0, return_inverse=True)
+    ids = ids.reshape(-1, 3)
+    edges = np.sort(np.concatenate([ids[:, [0, 1]], ids[:, [1, 2]], ids[:, [2, 0]]]), axis=1)
+    _, counts = np.unique(edges, axis=0, return_counts=True)
+    return int((counts == 1).sum())

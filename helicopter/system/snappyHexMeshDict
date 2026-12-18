@@ -102,6 +102,7 @@ meshQualityControls
         minTwist        -1;
         minFaceWeight   1e-4;
         minVolRatio     1e-4;
+        minVol          1e-20;      // no inverted cells, the default -1e30 disables the check
         minTetQuality   -1e30;
     }
 }
