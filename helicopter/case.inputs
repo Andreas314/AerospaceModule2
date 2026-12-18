@@ -3,6 +3,7 @@ U=40                  # free stream velocity along +x [m/s]
 turbIntensity=0.01    # free stream turbulence intensity [-]
 turbLengthScale=0.1   # free stream turbulence length scale [m]
 yplus=50              # target y+ at the first cell centre (wall functions)
+rotorRPM=334.22       # rotor speed, counter-clockwise seen from above (0 = frozen)
 nLayersFuselage=8
 nLayersRotor=3
 nLayersRotorCone=3

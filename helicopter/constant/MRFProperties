@@ -1,0 +1,32 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  14
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      MRFProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+#include "${FOAM_CASE}/constant/caseSettings"
+
+rotor
+{
+    cellZone    rotorZone;
+    origin      $rotorOrigin;
+    axis        (0 0 1);
+    omega                       // ramped up over the first 500 iterations, a sudden start diverges
+    {
+        type        table;
+        units       ([s] [rpm]);
+        values      ((0 0) (500 $rotorRPM));
+    }
+}
+
+// ************************************************************************* //

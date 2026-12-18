@@ -6,6 +6,7 @@
 /constant/extendedFeatureEdgeMesh/
 /constant/geometry/*.eMesh
 /system/meshSettings
+/system/rotorZone
 /log.*
 /grid.foam
 /VTK/

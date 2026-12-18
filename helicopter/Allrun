@@ -15,8 +15,8 @@ for proc in processor*; do
 done
 
 start=$(date +%s)
-runParallel potentialFoam
-runParallel foamRun
+runParallel potentialFoam || exit 1
+runParallel foamRun || exit 1
 elapsed=$(( $(date +%s) - start ))
 runApplication reconstructPar -latestTime
 

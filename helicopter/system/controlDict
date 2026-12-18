@@ -67,6 +67,18 @@ functions
         writeInterval   10;
     }
 
+    rotorForces
+    {
+        type            forces;
+        libs            ("libforces.so");
+        patches         (rotor);
+        rho             rhoInf;
+        rhoInf          1.225;
+        CofR            $rotorOrigin;
+        writeControl    timeStep;
+        writeInterval   10;
+    }
+
     yPlus
     {
         type            yPlus;
