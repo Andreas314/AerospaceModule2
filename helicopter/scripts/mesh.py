@@ -277,6 +277,9 @@ def main():
         for pattern in ("0", "processor*", "constant/polyMesh", "postProcessing", "log.*"):
             for p in CASE.glob(pattern):
                 shutil.rmtree(p) if p.is_dir() else p.unlink()
+        for p in CASE.iterdir():   # results of the previous mesh
+            if p.is_dir() and p.name.replace(".", "", 1).isdigit():
+                shutil.rmtree(p)
         shutil.copytree(CASE / "0.orig", CASE / "0")
 
     tris = {name: stl.triangles(GEOMETRY / f) for name, (f, _, _) in PARTS.items()}
