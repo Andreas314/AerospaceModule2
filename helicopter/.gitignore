@@ -1,0 +1,16 @@
+/0/
+/processor*/
+/postProcessing/
+/constant/polyMesh/
+/constant/caseSettings
+/constant/extendedFeatureEdgeMesh/
+/constant/geometry/*.eMesh
+/system/meshSettings
+/system/rotorZone
+/log.*
+/grid.foam
+/VTK/
+/[1-9]*/
+__pycache__/
+convergence.png
+convergence_report.txt

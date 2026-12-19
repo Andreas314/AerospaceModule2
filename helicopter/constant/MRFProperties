@@ -9,36 +9,23 @@ FoamFile
 {
     format      ascii;
     class       dictionary;
-    location    "system";
-    object      createBafflesDict;
+    location    "constant";
+    object      MRFProperties;
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-internalFacesOnly true;
+#include "${FOAM_CASE}/constant/caseSettings"
 
-#include "$FOAM_TUTORIALS/resources/blockMesh/mixerVessel2D"
-
-baffles
+rotor
 {
-    nonCouple
+    cellZone    rotorZone;
+    origin      $rotorOrigin;
+    axis        (0 0 1);
+    omega                       // ramped up over the first 500 iterations, a sudden start diverges
     {
-        type        surface;
-        surface     cylinder;
-        point1      (0 0 -100);
-        point2      (0 0 100);
-        radius      $rMid;
-
-        owner
-        {
-            name        nonCouple1;
-            type        patch;
-        }
-
-        neighbour
-        {
-            name        nonCouple2;
-            type        patch;
-        }
+        type        table;
+        units       ([s] [rpm]);
+        values      ((0 0) (500 $rotorRPM));
     }
 }
 

@@ -1,39 +1,63 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  14
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
 FoamFile
 {
-    version 2.0;
-    format  ascii;
-    class   dictionary;
-    object  blockMeshDict;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      blockMeshDict;
 }
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+#include "meshSettings"
 
 convertToMeters 1;
 
 vertices
 (
-    (-49.8672 -21.4573 -2.56)  // 0
-    (46.2193 -21.4573 -2.56)  // 1
-    (46.2193 21.4573 -2.56)  // 2
-    (-49.8672 21.4573 -2.56)  // 3
-    (-49.8672 -21.4573 12.3586)  // 4
-    (46.2193 -21.4573 12.3586)  // 5
-    (46.2193 21.4573 12.3586)  // 6
-    (-49.8672 21.4573 12.3586)  // 7
+    ($xMin $yMin $zMin)
+    ($xMax $yMin $zMin)
+    ($xMax $yMax $zMin)
+    ($xMin $yMax $zMin)
+    ($xMin $yMin $zMax)
+    ($xMax $yMin $zMax)
+    ($xMax $yMax $zMax)
+    ($xMin $yMax $zMax)
 );
 
 blocks
 (
-    hex (0 1 2 3 4 5 6 7) (192 86 30) simpleGrading (1 1 1)
+    hex (0 1 2 3 4 5 6 7) $backgroundCells simpleGrading (1 1 1)
 );
-
-edges ();
 
 boundary
 (
-    inlet  { type patch; faces ((0 4 7 3)); }
-    outlet { type patch; faces ((1 2 6 5)); }
-    bottom { type wall;  faces ((0 3 2 1)); }
-    top    { type patch; faces ((4 5 6 7)); }
-    sides { type patch; faces ((0 1 5 4) (3 7 6 2)); }
+    inlet
+    {
+        type patch;
+        faces ((0 4 7 3));
+    }
+    outlet
+    {
+        type patch;
+        faces ((1 2 6 5));
+    }
+    farField
+    {
+        type patch;
+        faces
+        (
+            (0 1 5 4)
+            (3 7 6 2)
+            (0 3 2 1)
+            (4 5 6 7)
+        );
+    }
 );
 
-mergePatchPairs ();
+// ************************************************************************* //

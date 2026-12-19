@@ -14,38 +14,77 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
+#include        "${FOAM_CASE}/constant/caseSettings"
+
+application     foamRun;
 solver          incompressibleFluid;
 
 startFrom       startTime;
-
 startTime       0;
-
 stopAt          endTime;
+endTime         2000;
+deltaT          1;
 
-endTime         5;
-
-deltaT          1e-3;
-
-writeControl    adjustableRunTime;
-
-writeInterval   0.05;
-
-purgeWrite      0;
-
-writeFormat     ascii;
-
-writePrecision  6;
-
+writeControl    timeStep;
+writeInterval   500;
+purgeWrite      2;
+writeFormat     binary;
+writePrecision  8;
 writeCompression off;
-
 timeFormat      general;
-
 timePrecision   6;
-
 runTimeModifiable true;
 
-adjustTimeStep  yes;
+functions
+{
+    forceCoeffs
+    {
+        type            forceCoeffs;
+        libs            ("libforces.so");
+        patches         (walls);
+        rho             rhoInf;
+        rhoInf          1.225;
+        liftDir         (0 0 1);
+        dragDir         (1 0 0);
+        pitchAxis       (0 1 0);
+        CofR            $CofR;
+        magUInf         $magUInf;
+        lRef            $lRef;
+        Aref            $Aref;
+        writeControl    timeStep;
+        writeInterval   1;
+    }
 
-maxCo           0.5;
+    forces
+    {
+        type            forces;
+        libs            ("libforces.so");
+        patches         (fuselage rotor rotorCone tail legs);
+        rho             rhoInf;
+        rhoInf          1.225;
+        CofR            $CofR;
+        writeControl    timeStep;
+        writeInterval   10;
+    }
+
+    rotorForces
+    {
+        type            forces;
+        libs            ("libforces.so");
+        patches         (rotor);
+        rho             rhoInf;
+        rhoInf          1.225;
+        CofR            $rotorOrigin;
+        writeControl    timeStep;
+        writeInterval   10;
+    }
+
+    yPlus
+    {
+        type            yPlus;
+        libs            ("libfieldFunctionObjects.so");
+        writeControl    writeTime;
+    }
+}
 
 // ************************************************************************* //

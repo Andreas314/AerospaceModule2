@@ -1,59 +1,32 @@
 /*--------------------------------*- C++ -*----------------------------------*\
-| =========                 |                                                 |
-| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
-|  \\    /   O peration     | Version:  v2206                                 |
-|   \\  /    A nd           | Website:  www.openfoam.com                      |
-|    \\/     M anipulation  |                                                 |
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  14
+     \\/     M anipulation  |
 \*---------------------------------------------------------------------------*/
 FoamFile
 {
-    version     2.0;
     format      ascii;
     class       volVectorField;
     object      U;
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-dimensions      [0 1 -1 0 0 0 0];
+#include "${FOAM_CASE}/constant/caseSettings"
 
-internalField   uniform (0 0 -2);
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform $flowVelocity;
 
 boundaryField
 {
     #includeEtc "caseDicts/setConstraintTypes"
 
-    inlet
-    {
-        type            uniformFixedValue;
-        uniformValue    (0 0 -2);
-    }
-
-    outlet
-    {
-        type            zeroGradient;
-    }
-
-    sides
-    {
-        type            freestreamVelocity;
-        freestreamValue $internalField;
-    }
-
-    "(fuselage|legs|tail|rotorCone)"
-    {
-        type            noSlip;
-    }
-
-    rotor
-    {
-        type            movingWallVelocity;
-        value           uniform (0 0 0);
-    }
-
-    overset
-    {
-        type            overset;
-    }
+    inlet       { type fixedValue; value $internalField; }
+    outlet      { type inletOutlet; inletValue uniform (0 0 0); value $internalField; }
+    farField    { type freestreamVelocity; freestreamValue $internalField; }
+    walls       { type noSlip; }
+    rotor       { type MRFnoSlip; }     // spins the whole patch, so only the rotor
 }
 
 // ************************************************************************* //

@@ -1,14 +1,26 @@
-#!/bin/sh
-cd ${0%/*} || exit 1    # Run from this directory
+#!/bin/bash
+cd "${0%/*}" || exit 1
+[ -n "$WM_PROJECT_DIR" ] || source "${FOAM_BASHRC:-/opt/openfoam14/etc/bashrc}" || exit 1
+. "$WM_PROJECT_DIR/bin/tools/RunFunctions"
 
-# Source tutorial run functions
-. $WM_PROJECT_DIR/bin/tools/RunFunctions
+# remesh when there is no mesh yet or when mesh options are given
+if [ ! -d processor0/constant/polyMesh ] || [ "$#" -gt 0 ]; then
+    ./Allrun.pre "$@" || exit 1
+fi
+source ./case.inputs
 
-runApplication blockMesh -dict $FOAM_TUTORIALS/resources/blockMesh/mixerVessel2D
-runApplication createBaffles
-runApplication splitBaffles
-runApplication createNonConformalCouples nonCouple1 nonCouple2
+rm -rf postProcessing processor*/[1-9]* log.potentialFoam log.foamRun log.reconstructPar
+for proc in processor*; do
+    rm -rf "$proc/0" && cp -r 0.orig "$proc/0"
+done
 
-runApplication foamRun
+start=$(date +%s)
+runParallel potentialFoam || exit 1
+runParallel foamRun || exit 1
+elapsed=$(( $(date +%s) - start ))
+runApplication reconstructPar -latestTime
 
-#------------------------------------------------------------------------------
+nProcs=$(ls -d processor* | wc -l)
+cells=$(awk '/^ *cells:/ {print $2; exit}' log.checkMesh)
+python3 scripts/plot_convergence.py --case . --mesh "$(foamDictionary -entry meshSize -value system/meshSettings)" \
+    --cells "$cells" --subdomains "$nProcs" --elapsed "$elapsed" --yplus "$yplus" --U "$U" | tee log.convergence

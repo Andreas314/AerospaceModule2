@@ -356348,4 +356348,25 @@ solid Mesh_2
    vertex 5.97484 0.00196599 1.18285
   endloop
  endfacet
+ facet normal -0.318657 -0.319686 0.892333
+  outer loop
+   vertex 6.86723 -1.64861 -0.0457793
+   vertex 6.86906 -1.65125 -0.0460716
+   vertex 6.86957 -1.65026 -0.0455348
+  endloop
+ endfacet
+ facet normal 0.450685 0.533046 -0.716062
+  outer loop
+   vertex 6.86723 -1.64861 -0.0457793
+   vertex 6.86957 -1.65026 -0.0455348
+   vertex 6.86923 -1.6511 -0.0463741
+  endloop
+ endfacet
+ facet normal 0.770329 0.634307 -0.0651734
+  outer loop
+   vertex 6.86723 -1.64861 -0.0457793
+   vertex 6.86923 -1.6511 -0.0463741
+   vertex 6.86831 -1.64998 -0.0463477
+  endloop
+ endfacet
 endsolid Mesh_2

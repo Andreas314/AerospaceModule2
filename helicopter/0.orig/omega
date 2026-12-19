@@ -8,30 +8,24 @@
 FoamFile
 {
     format      ascii;
-    class       dictionary;
-    location    "constant";
-    object      dynamicMeshDict;
+    class       volScalarField;
+    object      omega;
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-mover
+#include "${FOAM_CASE}/constant/caseSettings"
+
+dimensions      [0 0 -1 0 0 0 0];
+internalField   uniform $turbulentOmega;
+
+boundaryField
 {
-    type            solidBody;
+    #includeEtc "caseDicts/setConstraintTypes"
 
-    libs            ("libpointMeshMovers.so");
-
-    cellZone        rotor;
-
-    solidBodyMotionFunction
-    {
-        type          rotatingMotion;
-
-        origin        (0 0 0);
-        axis          (0 0 1);
-
-        omega         334.22 [rpm];
-    }
+    inlet       { type fixedValue; value $internalField; }
+    outlet      { type inletOutlet; inletValue $internalField; value $internalField; }
+    farField    { type inletOutlet; inletValue $internalField; value $internalField; }
+    walls       { type omegaWallFunction; value $internalField; }
 }
-
 
 // ************************************************************************* //
