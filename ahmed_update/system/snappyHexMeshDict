@@ -60,26 +60,24 @@ castellatedMeshControls
     {
         ahmedBody
         {
-            level           ( 0 0 );
+            // Defaults for EVERY region of the STL, whatever it is called:
+            // each one becomes a wall patch in the group 'bodyWalls'.
+            // Layers (addLayersControls) and forces (controlDict) use that
+            // group, so they never need the part names.
+            level           ( 3 4 );
+            patchInfo
+            {
+                type            wall;
+                inGroups        ( bodyWalls );
+            }
+
+            // Optional finer level for small parts; ignored if the STL has no
+            // region with this name.
             regions
             {
-                body
-                {
-                    level           ( 3 4 );
-                    patchInfo
-                    {
-                        type            wall;
-                        inGroups        ( walls );
-                    }
-                }
                 legs
                 {
                     level           ( 4 5 );
-                    patchInfo
-                    {
-                        type            wall;
-                        inGroups        ( walls );
-                    }
                 }
             }
         }
@@ -112,17 +110,12 @@ addLayersControls
 {
     layers
     {
-        body
+        // ONE entry for all body parts: the patch group set in refinementSurfaces.
+        // nSurfaceLayers comes from nLayers in case.inputs (written by Allrun.pre);
+        // thickness and expansion use the global values below.
+        bodyWalls
         {
-            nSurfaceLayers  10;
-            firstLayerThickness 1.89016e-05;
-            expansionRatio  1.3;
-        }
-        legs
-        {
-            nSurfaceLayers  2;
-            firstLayerThickness 1.89016e-05;
-            expansionRatio  1.3;
+            nSurfaceLayers  5;
         }
     }
     relativeSizes   off;

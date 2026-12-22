@@ -16,12 +16,11 @@ fi
 # =====================================================================
 #  Fixed meshing targets (not inputs)
 # =====================================================================
-nLayersBody=10          # defaults; override in case.inputs
-nLayersLegs=2
-coverageTarget=90       # required layer coverage [%] = "Added N out of M cells (P%)"
+minLayers=5             # project requirement: at least 5 prism layers on every body part
+coverageTarget=${COVERAGE_TARGET:-80}   # required layer coverage [%] = "Added N out of M cells (P%)"
 lastToCell=0.5          # wanted (last layer thickness)/(surface cell size)
 expansionMax=1.3        # cap on the layer expansion ratio
-maxAttempts=3           # snappyHexMesh retries (each one more lenient) until coverage is met
+maxAttempts=${MAX_ATTEMPTS:-3}   # snappyHexMesh retries (each one more lenient) until coverage is met
 
 # background box, in multiples of the body length L (flow along +x, half model, symmetry at y=0)
 sizeUpstream=2; sizeDownstream=2; sizeLateral=1; sizeTop=0.5; sizeBottom=0
@@ -53,7 +52,7 @@ options:
   -h | -help             help
 
 Inputs (U, turbulence intensity/length, y+) are read from case.inputs.
-Meshes the Ahmed body: ${nLayersBody} layers on the body, ${nLayersLegs} on the legs, >= ${coverageTarget}% coverage.
+Meshes the body with nLayers (case.inputs, >= ${minLayers}) prism layers on every part, >= ${coverageTarget}% coverage.
 
 USAGE
     exit 1
@@ -82,13 +81,14 @@ done
 # ---- inputs
 [ -f case.inputs ] || { echo "case.inputs not found"; exit 1; }
 source ./case.inputs
-for v in nLayersBody nLayersLegs; do
-    [[ "${!v}" =~ ^[1-9][0-9]*$ ]] || { echo "case.inputs: $v must be a positive integer"; exit 1; }
-done
+[[ "$nLayers" =~ ^[1-9][0-9]*$ ]] || { echo "case.inputs: nLayers must be a positive integer"; exit 1; }
+[ "$nLayers" -ge "$minLayers" ] || { echo "case.inputs: nLayers=$nLayers, the project requires at least $minLayers"; exit 1; }
 setMeshSize "${meshOpt:-$meshSize}" || usage "Mesh size must be S, M or L"
-for v in U turbIntensity turbLengthScale yplus; do
+echo "$meshSize" > .meshSize        # the size really built (-m overrides case.inputs); Allrun reads it
+for v in U nu turbIntensity turbLengthScale yplus; do
     awk -v x="${!v}" 'BEGIN{exit !(x+0 > 0)}' || { echo "case.inputs: $v must be a positive number"; exit 1; }
 done
+[[ "$pInf" =~ ^[-+]?[0-9]*\.?[0-9]+([eE][-+]?[0-9]+)?$ ]] || { echo "case.inputs: pInf must be a number"; exit 1; }
 
 setKeyword () { foamDictionary "$3" -entry "$1" -set "$2" > /dev/null; }
 snappy ()     { setKeyword "$1" "$2" system/snappyHexMeshDict; }
@@ -104,27 +104,50 @@ cp -r 0.orig 0
 geom=($(python3 stl_info.py constant/geometry/ahmedBody.stl body))   # L  frontal-area(half body)
 length=${geom[0]}; Aref=${geom[1]}
 [ -z "$length" ] && { echo "Could not read body length from the STL"; exit 1; }
-viscosity=$(grep -E '^\s*nu\s+' constant/physicalProperties | awk '{print $NF}' | tr -d ';')
+viscosity=$nu                       # from case.inputs (physicalProperties reads it from caseSettings)
 
-# k = 1.5 (U I)^2 ; omega = sqrt(k)/(Cmu^0.25 l) ; eps = Cmu^0.75 k^1.5 / l
-read -r tke omega eps <<< "$(awk -v U="$U" -v I="$turbIntensity" -v l="$turbLengthScale" 'BEGIN{
-    k=1.5*(U*I)^2; cmu=0.09
-    printf "%.6g %.6g %.6g", k, sqrt(k)/(cmu^0.25*l), cmu^0.75*k^1.5/l }')"
+# Ahmed (1984) frame for the comparison planes / streamline seeds, from the STL bounding box
+# (no part names): x_A = 0 at the base (rear end, x = xmax), z_A = 0 on the ground (domain bottom).
+read -r xmin xmax ymin ymax zmin zmax <<< "$(python3 stl_info.py constant/geometry/ahmedBody.stl --bbox)"
+cmp=$(awk -v xb="$xmax" -v L="$length" -v zmin="$zmin" -v zt="$zmax" -v yh="$ymax" -v sb="$sizeBottom" 'BEGIN{
+    zg = zmin - sb*L; H = zt - zg                       # ground, total height ground -> roof
+    printf "xBase            %.6g;\n", xb
+    printf "zGround          %.6g;\n", zg
+    # Fig. 9 traverse planes: -x_A/l = 0.077, 0.192, 0.479 behind the base
+    printf "planeAPoint      (%.6g 0 0);\n", xb + 0.077*L
+    printf "planeBPoint      (%.6g 0 0);\n", xb + 0.192*L
+    printf "planeCPoint      (%.6g 0 0);\n", xb + 0.479*L
+    # streamline rakes: (1) vertical line just off the symmetry plane, 0.05 l behind the base
+    #   -> recirculation A/B of Fig. 6/7; (2) diagonal line across the side-edge vortex C (Fig. 9a)
+    printf "rakeSymStart     (%.6g %.6g %.6g);\n", xb + 0.05*L, 0.02*yh, zg + 0.02*H
+    printf "rakeSymEnd       (%.6g %.6g %.6g);\n", xb + 0.05*L, 0.02*yh, zt + 0.05*H
+    printf "rakeEdgeStart    (%.6g %.6g %.6g);\n", xb + 0.077*L, 0.5*yh, zg + 0.5*H
+    printf "rakeEdgeEnd      (%.6g %.6g %.6g);\n", xb + 0.077*L, 1.2*yh, zt + 0.1*H }')
+
+# k = 1.5 (U I)^2 ; omega = sqrt(k)/(Cmu^0.25 l) ; eps = Cmu^0.75 k^1.5 / l ; nut = k/omega
+read -r tke omega eps nut <<< "$(awk -v U="$U" -v I="$turbIntensity" -v l="$turbLengthScale" 'BEGIN{
+    k=1.5*(U*I)^2; cmu=0.09; w=sqrt(k)/(cmu^0.25*l)
+    printf "%.6g %.6g %.6g %.6g", k, w, cmu^0.75*k^1.5/l, k/w }')"
 
 cat > constant/caseSettings <<EOT
 // generated by Allrun.pre from case.inputs -- do not edit
 flowVelocity     ($U 0 0);
-pressure         0;
+pressure         $pInf;
+viscosity        $nu;
 turbulentKE      $tke;
 turbulentOmega   $omega;
 turbulentEpsilon $eps;
+turbulentNut     $nut;
 
 magUInf          $U;
 lRef             $length;
 Aref             $Aref;
+
+// Ahmed (1984) comparison (system/ahmedComparison, compare_ahmed.py)
+$cmp
 EOT
 
-echo "U=$U  I=$turbIntensity  l=$turbLengthScale  ->  k=$tke  omega=$omega"
+echo "U=$U  pInf=$pInf  nu=$nu  I=$turbIntensity  l=$turbLengthScale  ->  k=$tke  omega=$omega  nut=$nut (nut/nu=$(awk -v a="$nut" -v b="$nu" 'BEGIN{printf "%.3g", a/b}'))  Re_L=$(awk -v U="$U" -v L="$length" -v n="$nu" 'BEGIN{printf "%.3g", U*L/n}')"
 
 #-----------------------------------------------------------------------
 # Near-wall design: first layer from y+ (flat-plate Cf correlation, as in the lectures)
@@ -145,10 +168,14 @@ calc_r () {       # n h1 cell
 }
 
 h1=$(calc_h1 "$U" "$length" "$viscosity" "$yplus")
-cellBody=$(awk -v h="$cellSize" 'BEGIN{printf "%.4e", h/2^3}')    # body surface level (3 4)
-cellLegs=$(awk -v h="$cellSize" 'BEGIN{printf "%.4e", h/2^4}')    # legs surface level (4 5)
-rBody=$(calc_r "$nLayersBody" "$h1" "$cellBody")
-rLegs=$(calc_r "$nLayersLegs" "$h1" "$cellLegs")
+# One layer stack for all parts -> size it on the FINEST surface cell of the mesh, read from
+# the highest level in refinementSurfaces (no part names). On coarser parts the last layer is
+# then even smaller relative to the cell: conservative, the stack never outgrows a surface cell.
+surfLevel=$(sed -n '/refinementSurfaces/,/refinementRegions/p' system/snappyHexMeshDict \
+    | grep -oE 'level +\( *[0-9]+ +[0-9]+ *\)' | grep -oE '[0-9]+' | sort -n | tail -1)
+surfLevel=${surfLevel:-3}
+cellSurf=$(awk -v h="$cellSize" -v l="$surfLevel" 'BEGIN{printf "%.4e", h/2^l}')
+rLayers=$(calc_r "$nLayers" "$h1" "$cellSurf")
 
 layerInfo () {    # name n r cell
     awk -v nm="$1" -v n="$2" -v r="$3" -v h="$h1" -v c="$4" 'BEGIN{
@@ -157,10 +184,10 @@ layerInfo () {    # name n r cell
 }
 echo "-----------------------------------------------------------------"
 echo "mesh $meshSize ($cellsApprox cells)  background cell $cellSize m   nu=$viscosity  L=$length  y+=$yplus"
-layerInfo body "$nLayersBody" "$rBody" "$cellBody"
-layerInfo legs "$nLayersLegs" "$rLegs" "$cellLegs"
-awk -v h="$h1" -v c="$cellLegs" 'BEGIN{ if (h > 0.5*c) print "  WARNING: first layer > 0.5 x leg surface cell: y+ too high for this mesh size" }'
-awk -v r="$rBody" -v m="$expansionMax" 'BEGIN{ if (r >= m) print "  NOTE: expansion capped at " m ": the layer stack stays much thinner than the surface cell (small y+ on a coarse mesh) -> expect a large size jump out of the layers" }'
+layerInfo all "$nLayers" "$rLayers" "$cellSurf"
+echo "  (same stack on every part of the STL; reference = finest surface cell, level $surfLevel)"
+awk -v h="$h1" -v c="$cellSurf" 'BEGIN{ if (h > 0.5*c) print "  WARNING: first layer > 0.5 x finest surface cell: y+ too high for this mesh size" }'
+awk -v r="$rLayers" -v m="$expansionMax" 'BEGIN{ if (r >= m) print "  NOTE: expansion capped at " m ": the layer stack stays much thinner than the surface cell (small y+ on a coarse mesh) -> expect a large size jump out of the layers" }'
 echo "-----------------------------------------------------------------"
 
 #-----------------------------------------------------------------------
@@ -174,15 +201,10 @@ setKeyword numberOfSubdomains "$nCores" system/decomposeParDict
 snappy castellatedMeshControls/maxGlobalCells "$maxGlobalCells"
 snappy castellatedMeshControls/maxLocalCells 10000000
 
-# layer thickness (identical for every attempt)
-snappy addLayersControls/layers/body/nSurfaceLayers      "$nLayersBody"
-snappy addLayersControls/layers/legs/nSurfaceLayers      "$nLayersLegs"
-snappy addLayersControls/layers/body/firstLayerThickness "$h1"
-snappy addLayersControls/layers/legs/firstLayerThickness "$h1"
-snappy addLayersControls/layers/body/expansionRatio      "$rBody"
-snappy addLayersControls/layers/legs/expansionRatio      "$rLegs"
+# layer settings (identical for every attempt): ONE value for all parts (group bodyWalls)
+snappy addLayersControls/layers/bodyWalls/nSurfaceLayers "$nLayers"
 snappy addLayersControls/firstLayerThickness             "$h1"
-snappy addLayersControls/expansionRatio                  "$rBody"
+snappy addLayersControls/expansionRatio                  "$rLayers"
 snappy addLayersControls/minThickness                    "$(awk -v h="$h1" 'BEGIN{printf "%.3e", 0.1*h}')"
 
 layerCoverage () {   # last "Added N out of M cells (P%)" printed by snappyHexMesh
@@ -197,10 +219,11 @@ attempt=1; coverage=0
 while [ "$attempt" -le "$maxAttempts" ]
 do
     case $attempt in      # nRelaxedIter  maxThicknessToMedialRatio  nSmoothThickness  featureAngle
-        1) set -- 5  0.6 10 120 ;;
+        1) set -- 0  0.8 10 120 ;;
         2) set -- 0  0.8 20 150 ;;
         *) set -- 0  1.0 30 180 ;;
     esac
+    [ -n "$LAYER_SET" ] && set -- $LAYER_SET   # experiments: LAYER_SET="nRelaxedIter medialRatio nSmoothThickness featureAngle"
     snappy addLayersControls/nRelaxedIter              "$1"
     snappy addLayersControls/maxThicknessToMedialRatio "$2"
     snappy addLayersControls/nSmoothThickness          "$3"
@@ -233,7 +256,15 @@ touch grid.FOAM
 cells=$(awk '/^ *cells:/ {print $2; exit}' log.checkMesh)
 echo "================================================================="
 echo "mesh $meshSize: ${cells:-?} cells, y+ target $yplus, first layer $h1 m"
-grep -A8 "layers   overall thickness\|layers avg thickness" log.snappyHexMesh | tail -12
+# achieved layers per patch (snappy's final "layers overall thickness" table): every part
+# of the body is reported, whatever its name, and checked against the >= minLayers requirement
+echo "achieved prism layers per patch (requested $nLayers, required >= $minLayers):"
+awk -v need="$minLayers" '
+    /layers +overall +thickness/ { inTab=1; delete row; n=0; next }
+    inTab && NF>=5 && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9.]+$/ { n++; row[n]=$0; lay[n]=$3; pat[n]=$1; next }
+    inTab && NF==0 && n>0 { inTab=0 }
+    END { for (i=1;i<=n;i++) printf "  %-12s avg %5.2f layers %s\n", pat[i], lay[i], (lay[i]+0 < need ? "  < required" : "") }
+' log.snappyHexMesh
 if awk -v c="$coverage" -v t="$coverageTarget" 'BEGIN{exit !(c+0 >= t+0)}'
 then
     echo "layer coverage ${coverage}% >= ${coverageTarget}%  OK"

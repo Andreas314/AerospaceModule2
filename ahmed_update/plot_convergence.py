@@ -78,6 +78,19 @@ def main():
     case = Path(a.case)
 
     res, yp = parse_log(case / "log.foamRun")
+    # y+ comes from the yPlus function object: postProcessing/yPlus/<t0>/yPlus.dat
+    # (columns: time patch min max average). Last time wins; the moving ground is skipped.
+    ydat = sorted((case / "postProcessing" / "yPlus").glob("*/yPlus.dat"))
+    if ydat:
+        last = {}
+        for line in ydat[-1].read_text().splitlines():
+            f = line.split()
+            if len(f) >= 5 and not line.lstrip().startswith("#"):
+                try:
+                    last[f[1]] = (float(f[2]), float(f[3]), float(f[4]))
+                except ValueError:
+                    pass
+        yp = {k: v for k, v in last.items() if k != "bottom"} or yp
     cols, F = parse_forces(case)
     if F is None or len(F) < 20:
         print("No (or too few) forceCoeffs data found in postProcessing/forceCoeffs")
@@ -123,13 +136,18 @@ def main():
         row.update({f"{c}_mean": s["mean"], f"{c}_std": s["std"], f"{c}_converged": s["converged"]})
     for p, (mn, mx, av) in yp.items():
         row[f"yplus_avg_{p}"] = av
-    out = case / "summary.csv"
-    new = not out.exists()
-    with out.open("a", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=list(row))
-        if new:
-            w.writeheader()
-        w.writerow(row)
+    out = case / "summary.csv"                 
+    old, names = [], []                        
+    if out.exists():
+        with out.open(newline="") as fh:
+            rd = csv.DictReader(fh)
+            names = list(rd.fieldnames or [])
+            old = [{k: v for k, v in r.items() if k is not None} for r in rd]
+    names += [k for k in row if k not in names]
+    with out.open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=names, restval="")
+        w.writeheader()
+        w.writerows(old + [row])
 
 
 if __name__ == "__main__":

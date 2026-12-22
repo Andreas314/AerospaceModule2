@@ -1,0 +1,129 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  14
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      ahmedComparison;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Planes and streamlines of Ahmed, Ramm & Faltin (1984), SAE 840300, for the
+// 25 deg slant, to compare with the experiment:
+//   Fig. 7  velocity vectors V_xz in the wake central plane (symmetry plane)
+//   Fig. 9  cross-flow vectors V_yz at -x_A/l = 0.077, 0.192, 0.479 behind the base,
+//           bubble boundary = total-pressure coefficient c_g = 0.1, reversed flow hatched
+//   Fig. 6  horseshoe vortices A, B (central plane) and side-edge vortex C -> streamlines
+//
+// Run AFTER the solve, on the saved result (the solver run is not affected):
+//   ./Allpost      (= foamPostProcess -solver incompressibleFluid -dict system/ahmedComparison -latestTime)
+// All positions come from constant/caseSettings, which Allrun.pre computes from the
+// STL bounding box (base = rear end x_max, ground = domain bottom, l = body length).
+
+#include        "${FOAM_CASE}/constant/caseSettings"
+
+// OpenFOAM 14 (foamPostProcess -dict): the top level of this file IS the list of
+// functions. The caseSettings values included above only give harmless
+// "not a dictionary" warnings.
+
+    // ---------------------------------------------------------------- planes
+    ahmedPlanes                               // VTK -> ParaView
+    {
+        type            surfaces;
+        libs            ("libsampling.so");
+        surfaceFormat   vtk;
+        interpolationScheme cellPoint;
+        fields          (U p k);
+
+        surfaces
+        (
+            symmetryPlane                     // Fig. 7 (y = 0)
+            {
+                type        patch;
+                patches     (midplane);
+                interpolate true;
+            }
+            planeA                            // Fig. 9a  -x_A/l = 0.077
+            {
+                type        cutPlane;
+                planeType   pointAndNormal;
+                point       $planeAPoint;
+                normal      (1 0 0);
+                interpolate true;
+            }
+            planeB                            // Fig. 9b  -x_A/l = 0.192
+            {
+                type        cutPlane;
+                planeType   pointAndNormal;
+                point       $planeBPoint;
+                normal      (1 0 0);
+                interpolate true;
+            }
+            planeC                            // Fig. 9c  -x_A/l = 0.479
+            {
+                type        cutPlane;
+                planeType   pointAndNormal;
+                point       $planeCPoint;
+                normal      (1 0 0);
+                interpolate true;
+            }
+            bodySurface                       // surface p (Fig. 5 style isobars), all body parts
+            {
+                type        patch;
+                patches     (bodyWalls);
+                interpolate true;
+            }
+        );
+    }
+
+    ahmedPlanesRaw                            // same surfaces as plain text -> compare_ahmed.py
+    {
+        $ahmedPlanes;
+        surfaceFormat   raw;
+    }
+
+    // ----------------------------------------------------------- streamlines
+    ahmedStreamlinesSym                       // Fig. 6/7: recirculation A (upper) and B (lower)
+    {
+        type            streamlines;
+        libs            ("libfieldFunctionObjects.so");
+        setFormat       vtk;
+        U               U;
+        fields          (U p k);
+        direction       both;                 // traced up- and downstream of the seed
+        lifeTime        10000;
+        nSubCycle       5;
+        interpolationScheme cellPoint;
+        cloudName       ahmedTracksSym;
+        seedSampleSet
+        {
+            type        lineUniform;
+            axis        xyz;
+            start       $rakeSymStart;
+            end         $rakeSymEnd;
+            nPoints     30;
+        }
+    }
+
+    ahmedStreamlinesEdge                      // Fig. 6/9a: side-edge (C-pillar) vortex C
+    {
+        $ahmedStreamlinesSym;
+        cloudName       ahmedTracksEdge;
+        seedSampleSet
+        {
+            type        lineUniform;
+            axis        xyz;
+            start       $rakeEdgeStart;
+            end         $rakeEdgeEnd;
+            nPoints     30;
+        }
+    }
+
+
+// ************************************************************************* //
